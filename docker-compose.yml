@@ -1,0 +1,25 @@
+# run all my microservices locally using docker compose
+
+version: '3.8'
+
+services:
+
+  user-service:
+    build: ./services/user-service
+    ports:
+      - "5001:5001"   # http://localhost:5001
+
+  product-service:
+    build: ./services/product-service
+    ports:
+      - "5002:5002"   # http://localhost:5002
+
+  order-service:
+    build: ./services/order-service
+    ports:
+      - "5003:5003"   # http://localhost:5003
+
+  payment-service:
+    build: ./services/payment-service
+    ports:
+      - "5004:5004"   # http://localhost:5004

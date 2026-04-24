@@ -1,0 +1,89 @@
+# CI/CD pipeline for my ecommerce microservices
+# builds all 4 services and deploys to AKS
+
+trigger:
+  branches:
+    include:
+      - main
+
+variables:
+  imageTag: $(Build.SourceVersion)   # tag image with git commit id for tracking
+
+stages:
+
+# Stage 1 - build all 4 microservice images
+- stage: Build
+  jobs:
+  - job: BuildImages
+    pool:
+      vmImage: 'ubuntu-latest'
+    steps:
+
+    - task: Docker@2
+      displayName: 'Build user-service'
+      inputs:
+        containerRegistry: 'ACRServiceConnection'
+        repository: 'ecommerce/user-service'
+        command: 'buildAndPush'
+        Dockerfile: 'services/user-service/Dockerfile'
+        tags: $(imageTag)
+
+    - task: Docker@2
+      displayName: 'Build product-service'
+      inputs:
+        containerRegistry: 'ACRServiceConnection'
+        repository: 'ecommerce/product-service'
+        command: 'buildAndPush'
+        Dockerfile: 'services/product-service/Dockerfile'
+        tags: $(imageTag)
+
+    - task: Docker@2
+      displayName: 'Build order-service'
+      inputs:
+        containerRegistry: 'ACRServiceConnection'
+        repository: 'ecommerce/order-service'
+        command: 'buildAndPush'
+        Dockerfile: 'services/order-service/Dockerfile'
+        tags: $(imageTag)
+
+    - task: Docker@2
+      displayName: 'Build payment-service'
+      inputs:
+        containerRegistry: 'ACRServiceConnection'
+        repository: 'ecommerce/payment-service'
+        command: 'buildAndPush'
+        Dockerfile: 'services/payment-service/Dockerfile'
+        tags: $(imageTag)
+
+# Stage 2 - run tests
+- stage: Test
+  dependsOn: Build
+  jobs:
+  - job: Tests
+    pool:
+      vmImage: 'ubuntu-latest'
+    steps:
+    - script: |
+        pip install pytest flask requests
+        pytest tests/ -v
+      displayName: 'Run tests'
+
+# Stage 3 - deploy everything to AKS
+- stage: Deploy
+  dependsOn: Test
+  jobs:
+  - deployment: DeployToAKS
+    environment: 'production'
+    pool:
+      vmImage: 'ubuntu-latest'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - task: KubernetesManifest@0
+            displayName: 'Deploy all services'
+            inputs:
+              action: 'deploy'
+              kubernetesServiceConnection: 'AKSServiceConnection'
+              namespace: 'ecommerce'
+              manifests: 'kubernetes/*.yaml'
